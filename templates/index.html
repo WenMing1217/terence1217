@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TPD数据分析系统 - 天体化学热脱附谱分析</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔬 TPD数据分析系统</h1>
+            <p>热脱附谱 (Temperature Programmed Desorption) 数据处理与分析平台</p>
+        </div>
+        
+        <div class="mode-panel" aria-label="QMS data mode selector">
+            <button class="mode-btn active" data-mode="profile" data-label="Profile">
+                <span class="mode-icon">📊</span>
+                <span class="mode-name">Profile模式</span>
+                <span class="mode-desc">连续质谱扫描</span>
+            </button>
+            <button class="mode-btn" data-mode="bar" data-label="Bar">
+                <span class="mode-icon">📈</span>
+                <span class="mode-name">Bar模式</span>
+                <span class="mode-desc">柱状/循环扫描</span>
+            </button>
+            <button class="mode-btn" data-mode="mid" data-label="MID">
+                <span class="mode-icon">🎯</span>
+                <span class="mode-name">MID模式</span>
+                <span class="mode-desc">指定质量通道</span>
+            </button>
+        </div>
+        
+        <div class="upload-section" id="uploadSection">
+            <div class="upload-header">
+                <div class="upload-title">
+                    <span>📁</span> 数据导入
+                    <span class="mode-badge" id="currentModeBadge">Profile / Bar / MID 通用读取</span>
+                </div>
+                <div class="upload-subtitle">QMS 读取器会自动识别 Profile、Bar、MID 三种 CSV 表头格式。</div>
+            </div>
+            <div class="upload-grid">
+                <div class="upload-box" id="qmsUploadBox">
+                    <div class="upload-icon">📊</div>
+                    <div class="upload-label">QMS数据文件 (.csv)</div>
+                    <div class="upload-hint">支持 Profile / Bar / MID，点击或拖拽上传</div>
+                    <div class="file-name" id="qmsFileName"></div>
+                    <input type="file" id="qmsFileInput" accept=".csv" style="display: none;">
+                </div>
+                <div class="upload-box" id="temUploadBox">
+                    <div class="upload-icon">🌡️</div>
+                    <div class="upload-label">温度数据文件 (.tdms)</div>
+                    <div class="upload-hint">点击或拖拽上传温度数据</div>
+                    <div class="file-name" id="temFileName"></div>
+                    <input type="file" id="temFileInput" accept=".tdms" style="display: none;">
+                </div>
+            </div>
+            <div class="upload-actions">
+                <button class="upload-btn" id="uploadBtn" disabled>🚀 开始分析</button>
+            </div>
+        </div>
+        
+        <div class="plot-font-panel" id="plotFontPanel">
+            <div class="plot-font-title">🔤 图片文字大小设置</div>
+            <div class="plot-font-controls">
+                <label for="globalPlotFontSize">统一字号:</label>
+                <input type="number" id="globalPlotFontSize" value="12" min="4" max="72" step="1" style="width: 90px;">
+                <span class="plot-font-unit">pt</span>
+                <button type="button" id="resetPlotFontSizeBtn" class="info">恢复默认</button>
+                <span class="plot-font-hint">后续生成的所有图片会统一应用到标题、x/y坐标轴 label、图例文字、刻度和注释。</span>
+            </div>
+        </div>
+        
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="linearity">📐 线性度检验</button>
+            <button class="tab-btn" data-tab="overview">📈 概览</button>
+            <button class="tab-btn" data-tab="curves">📊 TPD曲线</button>
+            <button class="tab-btn" data-tab="integral">📉 积分曲线</button>
+            <button class="tab-btn" data-tab="peak">🎯 单峰分析</button>
+            <button class="tab-btn" data-tab="gauss">📈 高斯拟合</button>
+            <button class="tab-btn" data-tab="batch">📋 批量分析</button>
+            <button class="tab-btn" data-tab="multitemp">🌡️ 多温对比</button>
+        </div>
+        
+        <!-- 线性度检验标签页 -->
+        <div id="linearityTab" class="tab-content">
+            <div class="card">
+                <div class="card-title">📐 升温线性度检验</div>
+                <div class="info-note">💡 线性度检验只使用QMS运行时间范围内的温度数据，确保分析的准确性。</div>
+                <button id="checkLinearityBtn" class="success" style="margin-top: 15px;">🔍 开始检验</button>
+                <div id="linearityContainer" class="plot-container"><div class="loading">请先上传数据文件</div></div>
+                <div id="linearityStats" class="info-note" style="margin-top: 15px;"></div>
+            </div>
+        </div>
+        
+        <!-- 概览标签页 -->
+        <div id="overviewTab" class="tab-content" style="display: none;">
+            <div class="card">
+                <div class="card-title">📈 质谱热力图</div>
+                <div class="control-group">
+                    <label>Vmin:</label>
+                    <input type="number" id="heatmapVmin" value="-15" step="1">
+                    <label>Vmax:</label>
+                    <input type="number" id="heatmapVmax" value="-8" step="1">
+                    <button id="plotHeatmapBtn">生成热力图</button>
+                </div>
+                <div id="heatmapContainer" class="plot-container"><div class="loading">请先上传数据文件</div></div>
+            </div>
+            <div class="card">
+                <div class="card-title">ℹ️ 数据信息</div>
+                <div id="dataInfo" class="info-note">等待数据加载...</div>
+            </div>
+        </div>
+        
+        <!-- TPD曲线标签页 -->
+        <div id="curvesTab" class="tab-content" style="display: none;">
+            <div class="card">
+                <div class="card-title">📊 TPD曲线绘制</div>
+                <div class="control-group">
+                    <label>质量数 (用逗号分隔):</label>
+                    <input type="text" id="curveMasses" value="18,28,29,30,31,32,33,60,61,62" style="width: 400px;">
+                </div>
+                <div class="control-group">
+                    <label><input type="checkbox" id="curveLogY" checked> 对数坐标</label>
+                    <label><input type="checkbox" id="curveSmooth"> Savitzky-Golay平滑</label>
+                    <button id="plotCurvesBtn" class="success">绘制曲线</button>
+                </div>
+                <div class="control-group">
+                    <label>输出范围模式:</label>
+                    <select id="curveRangeMode" style="width: 160px;">
+                        <option value="default">默认：完整输出</option>
+                        <option value="manual">手动截取</option>
+                    </select>
+                    <span class="control-hint">默认保留原始曲线形态；手动截取可只显示指定 x/y 范围。</span>
+                </div>
+                <div class="control-group manual-range-controls" id="curveManualRangeControls" style="display: none;">
+                    <label>X起始:</label>
+                    <input type="number" id="curveXMin" step="any" placeholder="例如 50" style="width: 110px;">
+                    <label>X终止:</label>
+                    <input type="number" id="curveXMax" step="any" placeholder="例如 250" style="width: 110px;">
+                    <label>Y起始:</label>
+                    <input type="number" id="curveYMin" step="any" placeholder="例如 1e-12" style="width: 120px;">
+                    <label>Y终止:</label>
+                    <input type="number" id="curveYMax" step="any" placeholder="例如 1e-7" style="width: 120px;">
+                </div>
+                <div class="mass-tags" id="massTags"></div>
+                <div id="curvesContainer" class="plot-container"><div class="loading">请先上传数据文件</div></div>
+            </div>
+        </div>
+        
+        <!-- 积分曲线标签页 -->
+        <div id="integralTab" class="tab-content" style="display: none;">
+            <div class="card">
+                <div class="card-title">📉 累积积分曲线</div>
+                <div class="control-group">
+                    <label>质量数 (用逗号分隔):</label>
+                    <input type="text" id="integralMasses" value="18,28,29,30,31,32,33" style="width: 400px;">
+                </div>
+                <div class="control-group">
+                    <label><input type="checkbox" id="integralSmooth"> 平滑处理</label>
+                    <button id="plotIntegralBtn" class="success">绘制积分曲线</button>
+                </div>
+                <div class="info-note">💡 积分曲线显示累积脱附量随温度的变化</div>
+                <div id="integralContainer" class="plot-container"><div class="loading">请先上传数据文件</div></div>
+            </div>
+        </div>
+        
+        <!-- 单峰分析标签页 -->
+        <div id="peakTab" class="tab-content" style="display: none;">
+            <div class="card">
+                <div class="card-title">🎯 单峰分析</div>
+                <div class="control-group">
+                    <label>质量数:</label>
+                    <input type="number" id="peakMass" value="28" step="1">
+                </div>
+                <div class="control-group">
+                    <label>起始温度 (K):</label>
+                    <input type="number" id="peakTStart" value="100" step="10">
+                    <label>结束温度 (K):</label>
+                    <input type="number" id="peakTEnd" value="300" step="10">
+                </div>
+                <div class="control-group">
+                    <label>基线窗口 (K):</label>
+                    <input type="number" id="peakBaselineWindow" value="20" step="5">
+                </div>
+                <div class="control-group">
+                    <label>基线模式:</label>
+                    <select id="peakBaselineMode">
+                        <option value="both">左右两侧平均</option>
+                        <option value="left">仅左侧</option>
+                        <option value="right">仅右侧</option>
+                    </select>
+                    <button id="analyzePeakBtn" class="success">预览峰</button>
+                    <button id="savePeakBtn" class="warning">💾 保存此峰数据</button>
+                </div>
+                <div id="peakResult">
+                    <div class="plot-container" id="peakPlotContainer"><div class="loading">请输入参数并点击预览</div></div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-title">📋 已保存的峰参数</div>
+                <div id="savedParamsList" class="saved-list"><div class="info-note">暂无保存的数据</div></div>
+            </div>
+        </div>
+        
+        <!-- 高斯拟合标签页 -->
+        <div id="gaussTab" class="tab-content" style="display: none;">
+            <div class="card">
+                <div class="card-title">📈 高斯拟合峰分析</div>
+                <div class="info-note">💡 用于数据点稀少、信噪比低的情况。先选择基线区间扣除背景，再进行多高斯峰拟合。</div>
+                
+                <!-- 模式选择 -->
+                <div class="control-group">
+                    <label>拟合模式:</label>
+                    <select id="gaussFitMode" style="width: 150px;">
+                        <option value="auto">🤖 自动拟合</option>
+                        <option value="manual">✋ 手动调节</option>
+                    </select>
+                </div>
+                
+                <!-- 通用参数 -->
+                <div class="control-group">
+                    <label>质量数:</label>
+                    <input type="number" id="gaussMass" value="28" step="1">
+                </div>
+                <div class="control-group">
+                    <label>拟合起始温度 (K):</label>
+                    <input type="number" id="gaussTStart" value="100" step="10">
+                    <label>拟合结束温度 (K):</label>
+                    <input type="number" id="gaussTEnd" value="300" step="10">
+                </div>
+                <div class="control-group">
+                    <label>基线窗口 (K):</label>
+                    <input type="number" id="gaussBaselineWindow" value="20" step="5">
+                </div>
+                <div class="control-group">
+                    <label>基线模式:</label>
+                    <select id="gaussBaselineMode">
+                        <option value="both">左右两侧平均</option>
+                        <option value="left">仅左侧</option>
+                        <option value="right">仅右侧</option>
+                    </select>
+                </div>
+                
+                <!-- 自动拟合模式界面 -->
+                <div id="autoFitPanel">
+                    <div class="control-group">
+                        <label>高斯峰数目:</label>
+                        <input type="number" id="gaussNPeaks" value="1" min="1" max="8" step="1">
+                        <span style="font-size: 12px; color: #888;">💡 根据峰形判断重叠峰的数量</span>
+                    </div>
+                    <div class="control-group">
+                        <button id="previewGaussFitBtn" class="info">🔍 预览拟合</button>
+                        <button id="saveGaussPeakBtn" class="warning">💾 保存拟合结果</button>
+                    </div>
+                </div>
+                
+                <!-- 手动调节模式界面 -->
+                <div id="manualFitPanel" style="display: none;">
+                    <div class="control-group">
+                        <button id="autoDetectPeaksBtn" class="info">🔎 自动检测峰</button>
+                        <button id="addPeakBtn" class="success">➕ 添加峰</button>
+                        <button id="clearPeaksBtn" class="danger">🗑️ 清空所有峰</button>
+                    </div>
+                    
+                    <!-- 峰参数表格 -->
+                    <div id="peaksTable" style="margin-top: 15px; overflow-x: auto;">
+                        <table class="peak-params-table" id="peakParamsTable">
+                            <thead>
+                                <tr>
+                                    <th>峰编号</th>
+                                    <th>峰中心 (K)</th>
+                                    <th>峰高</th>
+                                    <th>σ (宽度)</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="peaksTableBody">
+                                <tr>
+                                    <td colspan="5" style="text-align: center;">点击"自动检测峰"或"添加峰"开始</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="info-note" style="margin-top: 10px;">
+                        💡 峰高支持科学计数法，例如: 1.23e-10 或 1.23E-10
+                    </div>
+                    
+                    <div class="control-group" style="margin-top: 15px;">
+                        <button id="previewManualFitBtn" class="info">🔍 预览手动拟合</button>
+                        <button id="saveManualFitBtn" class="warning">💾 保存拟合结果</button>
+                    </div>
+                </div>
+                
+                <div id="gaussResult">
+                    <div class="plot-container" id="gaussPlotContainer"><div class="loading">请输入参数并选择拟合模式</div></div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-title">📊 拟合结果详情</div>
+                <div id="gaussResultsDetail" class="info-note">执行拟合后将显示各峰参数和面积</div>
+            </div>
+        </div>
+        
+        <!-- 批量分析标签页 -->
+        <div id="batchTab" class="tab-content" style="display: none;">
+            <div class="card">
+                <div class="card-title">📋 批量对比分析</div>
+                <div class="info-note">💡 使用"单峰分析"和"高斯拟合"中保存的所有数据进行批量对比。</div>
+                <div class="control-group">
+                    <button id="batchAnalyzeBtn" class="success">📊 开始批量对比</button>
+                    <button id="clearAllSavedBtn" class="danger">🗑️ 清空所有保存的数据</button>
+                </div>
+                <div id="batchPlotContainer" class="plot-container"><div class="loading">请先保存数据</div></div>
+                <div id="batchResultsTable"></div>
+            </div>
+        </div>
+        
+        <!-- 多温对比标签页 -->
+        <div id="multitempTab" class="tab-content" style="display: none;">
+            <div class="card">
+                <div class="card-title">🌡️ 多温度数据对比分析</div>
+                <div class="info-note">💡 用于对比不同辐照温度下同一物质的产量。</div>
+            </div>
+            
+            <div class="card">
+                <div class="card-title">📁 添加数据集</div>
+                <div class="control-group">
+                    <label>温度标签:</label>
+                    <input type="text" id="multitempTempLabel" placeholder="例如: 80K, 100K" style="width: 150px;">
+                </div>
+                <div class="upload-grid" style="margin-top: 10px;">
+                    <div class="upload-box" id="multitempQmsUploadBox">
+                        <div class="upload-icon">📊</div>
+                        <div class="upload-label">QMS数据文件 (.csv)</div>
+                        <div class="upload-hint">支持 Profile / Bar / MID</div>
+                        <div class="file-name" id="multitempQmsFileName"></div>
+                        <input type="file" id="multitempQmsFileInput" accept=".csv" style="display: none;">
+                    </div>
+                    <div class="upload-box" id="multitempTemUploadBox">
+                        <div class="upload-icon">🌡️</div>
+                        <div class="upload-label">温度数据文件 (.tdms)</div>
+                        <div class="file-name" id="multitempTemFileName"></div>
+                        <input type="file" id="multitempTemFileInput" accept=".tdms" style="display: none;">
+                    </div>
+                </div>
+                <div style="text-align: center;"><button id="addMultitempDatasetBtn" class="success">➕ 添加数据集</button></div>
+            </div>
+            
+            <div class="card">
+                <div class="card-title">📋 已添加的数据集</div>
+                <div id="multitempDatasetsList" class="saved-list"><div class="info-note">暂无添加的数据集</div></div>
+                <div style="margin-top: 15px;"><button id="clearMultitempAllBtn" class="danger">🗑️ 清空所有数据集</button></div>
+            </div>
+            
+            <!-- 子标签页：标准分析 / 高斯拟合 -->
+            <div class="card">
+                <div class="sub-tabs">
+                    <button class="sub-tab-btn active" data-subtab="multitemp_standard">📊 标准积分</button>
+                    <button class="sub-tab-btn" data-subtab="multitemp_gaussian">📈 高斯拟合</button>
+                </div>
+                
+                <!-- 标准积分子页面 -->
+                <div id="multitemp_standard_subtab" class="subtab-content">
+                    <div class="card-title">🎯 标准峰分析</div>
+                    <div class="control-group">
+                        <label>选择数据集:</label>
+                        <select id="multitempDatasetSelect" style="min-width: 150px;"><option value="">-- 请先添加数据集 --</option></select>
+                        <label>质量数:</label>
+                        <input type="number" id="multitempMass" value="28" step="1" style="width: 80px;">
+                    </div>
+                    <div class="control-group">
+                        <label>起始温度 (K):</label>
+                        <input type="number" id="multitempTStart" value="100" step="10" style="width: 100px;">
+                        <label>结束温度 (K):</label>
+                        <input type="number" id="multitempTEnd" value="300" step="10" style="width: 100px;">
+                    </div>
+                    <div class="control-group">
+                        <label>基线窗口 (K):</label>
+                        <input type="number" id="multitempBaselineWindow" value="20" step="5" style="width: 100px;">
+                    </div>
+                    <div class="control-group">
+                        <label>基线模式:</label>
+                        <select id="multitempBaselineMode">
+                            <option value="both">左右两侧平均</option>
+                            <option value="left">仅左侧</option>
+                            <option value="right">仅右侧</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <label>显示温度 (K):</label>
+                        <input type="number" id="multitempDisplayTemp" step="1" style="width: 100px;" placeholder="用于图表显示">
+                        <button id="previewMultitempPeakBtn" class="info">🔍 预览峰</button>
+                        <button id="saveMultitempPeakBtn" class="warning">💾 保存此峰数据</button>
+                    </div>
+                    <div id="multitempPreviewContainer" class="plot-container"><div class="loading">选择数据集并点击"预览峰"</div></div>
+                </div>
+                
+                <!-- 高斯拟合子页面 -->
+                <div id="multitemp_gaussian_subtab" class="subtab-content" style="display: none;">
+                    <div class="card-title">📈 高斯拟合分析</div>
+                    <div class="control-group">
+                        <label>选择数据集:</label>
+                        <select id="multitempGaussDatasetSelect" style="min-width: 150px;"><option value="">-- 请先添加数据集 --</option></select>
+                        <label>质量数:</label>
+                        <input type="number" id="multitempGaussMass" value="28" step="1" style="width: 80px;">
+                    </div>
+                    <div class="control-group">
+                        <label>拟合起始温度 (K):</label>
+                        <input type="number" id="multitempGaussTStart" value="100" step="10" style="width: 100px;">
+                        <label>拟合结束温度 (K):</label>
+                        <input type="number" id="multitempGaussTEnd" value="300" step="10" style="width: 100px;">
+                    </div>
+                    <div class="control-group">
+                        <label>基线窗口 (K):</label>
+                        <input type="number" id="multitempGaussBaselineWindow" value="20" step="5" style="width: 100px;">
+                    </div>
+                    <div class="control-group">
+                        <label>基线模式:</label>
+                        <select id="multitempGaussBaselineMode">
+                            <option value="both">左右两侧平均</option>
+                            <option value="left">仅左侧</option>
+                            <option value="right">仅右侧</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <label>高斯峰数目:</label>
+                        <input type="number" id="multitempGaussNPeaks" value="1" min="1" max="8" step="1" style="width: 100px;">
+                    </div>
+                    <div class="control-group">
+                        <label>显示温度 (K):</label>
+                        <input type="number" id="multitempGaussDisplayTemp" step="1" style="width: 100px;" placeholder="用于图表显示">
+                        <button id="previewMultitempGaussBtn" class="info">🔍 预览拟合</button>
+                        <button id="saveMultitempGaussBtn" class="warning">💾 保存拟合结果</button>
+                    </div>
+                    <div id="multitempGaussPreviewContainer" class="plot-container"><div class="loading">选择数据集并点击"预览拟合"</div></div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-title">📋 已保存的峰数据</div>
+                <div id="multitempSavedPeaksList" class="saved-list"><div class="info-note">暂无保存的数据</div></div>
+            </div>
+            
+            <div class="card">
+                <div class="card-title">📊 多温度对比分析</div>
+                <button id="compareMultitempBtn" class="success">📈 开始对比分析</button>
+                <div id="multitempCompareContainer" class="plot-container"><div class="loading">请先保存数据</div></div>
+                <div id="multitempCompareTable"></div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

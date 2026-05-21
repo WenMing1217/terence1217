@@ -1,0 +1,8 @@
+Flask
+flask-cors
+numpy
+pandas
+matplotlib
+scipy
+nptdms
+pyinstaller
